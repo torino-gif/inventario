@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Inventario Attrezzatura M3 Studio</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+:root{
+ --bg1:#1a0033;
+ --bg2:#440066;
+ --card-bg:rgba(20,0,40,0.75);
+ --accent:#ff00ff;
+ --cyan:#00eaff;
+ --danger:#ff2e63;
+ --grid:rgba(255,0,255,0.12);
+ --font-main:'Press Start 2P', monospace;
+}
+
+body{
+ margin:0;
+ padding:24px;
+ background:linear-gradient(180deg, var(--bg1), var(--bg2));
+ background-attachment: fixed;
+ font-family: var(--font-main);
+ color:#fdfdfd;
+ letter-spacing: 0.5px;
+}
+
+/* GRIGLIA VAPORWAVE SULLO SFONDO */
+body::before{
+ content:"";
+ position:fixed;
+ inset:0;
+ background-image:
+   linear-gradient(var(--grid) 1px, transparent 1px),
+   linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+ background-size:40px 40px;
+ pointer-events:none;
+ z-index:-1;
+}
+
+.container{
+ max-width:1100px;
+ margin:0 auto;
+}
+
+h1{
+ font-size:16px;
+ margin:0 0 4px 0;
+ color:var(--cyan);
+ text-shadow:0px 0px 6px var(--cyan);
+}
+
+p.lead{
+ margin:0;
+ font-size:9px;
+ color:#d4d4d4;
+}
+
+.card{
+ background:var(--card-bg);
+ backdrop-filter:blur(6px);
+ border:1px solid rgba(255,0,255,0.25);
+ border-radius:10px;
+ padding:18px;
+ margin-bottom:16px;
+ box-shadow:0 0 25px rgba(255,0,255,0.25),
+            0 0 25px rgba(0,255,255,0.15) inset;
+}
+
+/* BUTTONS */
+button, .btn{
+ font-family: var(--font-main);
+ font-size:10px;
+ cursor:pointer;
+ padding:10px 12px;
+ border-radius:6px;
+ border:none;
+ color:white;
+ background:var(--accent);
+ text-shadow:0 0 5px var(--accent);
+ box-shadow:0 0 10px var(--accent);
+ transition:0.15s;
+}
+button:hover{
+ transform:scale(1.04);
+}
+
+button.secondary{
+ background:var(--cyan);
+ box-shadow:0 0 10px var(--cyan);
+}
+
+button.danger{
+ background:var(--danger);
+ box-shadow:0 0 10px var(--danger);
+}
+
+/* INPUTS */
+input[type="text"], select{
+ font-family:var(--font-main);
+ font-size:10px;
+ padding:6px 8px;
+ background:rgba(255,255,255,0.05);
+ color:#fff;
+ border:1px solid rgba(255,0,255,0.3);
+ border-radius:6px;
+ width:100%;
+}
+input::placeholder{ color:#b866c4; }
+
+/* TABLE */
+table{
+ width:100%;
+ border-collapse:collapse;
+ font-size:10px;
+}
+
+th{
+ color:var(--cyan);
+ text-shadow: 0 0 5px var(--cyan);
+ padding:8px;
+ border-bottom:1px solid rgba(0,255,255,0.35);
+}
+
+td{
+ padding:8px;
+ border-bottom:1px solid rgba(255,0,255,0.15);
+}
+
+tr:hover td{
+ background:rgba(255,0,255,0.08);
+}
+
+.actions button{
+ font-size:10px;
+ padding:6px 8px;
+}
+
+/* SUMMARY */
+.pill{
+ background:rgba(0,234,255,0.18);
+ border:1px solid var(--cyan);
+ padding:6px 10px;
+ border-radius:20px;
+ color:var(--cyan);
+ text-shadow:0 0 4px var(--cyan);
+ font-size:9px;
+ box-shadow:0 0 10px rgba(0,234,255,0.4);
+}
+
+/* MUTE TEXT */
+.small-muted{
+ font-size:9px;
+ color:#c08ad5;
+}
+
+/* MOBILE */
+@media(max-width:720px){
+ th:nth-child(1), td:nth-child(1){
+   display:none;
+ }
+}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<div>
+<h1>Inventario Attrezzatura M3 STUDIO</h1>
+<p class="lead">---</p>
+</div>
+</header>
+
+<div class="card">
+<div class="controls">
+<button id="addRowBtn">➕ Aggiungi elemento</button>
+<button id="clearAllBtn" class="secondary">🧹 Cancella tutto</button>
+
+<label style="display:inline-flex;align-items:center;gap:8px;margin-left:8px;">
+<input id="searchInput" type="text" placeholder="Cerca (es. flash, Torino, seriale...)" />
+</label>
+
+<div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+<button id="exportJsonBtn" class="secondary">Esporta JSON</button>
+<button id="exportCsvBtn" class="secondary">Esporta CSV</button>
+
+<label class="secondary" style="padding:8px 10px; border-radius:6px; cursor:pointer;">
+Importa...
+<input id="importFile" class="file-input" type="file" accept=".json,.csv" />
+</label>
+</div>
+</div>
+
+<div style="overflow:auto;">
+<table id="inventoryTable" aria-label="Tabella inventario">
+<thead>
+<tr>
+<th style="width:70px">ID</th>
+<th>Tipo</th>
+<th>Marca/Modello</th>
+<th>Quantità</th>
+<th>Luogo</th>
+<th>Seriale / Note</th>
+<th>Assegnato a</th>
+<th style="width:120px">Azioni</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+
+<div class="summary" id="summaryArea" aria-live="polite" style="margin-top:12px;">
+<!-- riepiloghi dinamici -->
+</div>
+<p class="small-muted" style="margin-top:8px">Salvataggio: <span id="saveStatus">Pronto</span></p>
+</div>
+
+<div class="card small-muted">
+<strong>Suggerimenti rapidi:</strong>
+<ul>
+<li>Modifica i campi direttamente nella tabella. Premi invio o clicca fuori per applicare.</li>
+<li>Usa "Esporta" per creare un backup; "Importa" per ripristinare o unire dati.</li>
+<li>Il salvataggio è locale al tuo browser (localStorage). Se vuoi condividerlo, usa l'export JSON/CSV.</li>
+</ul>
+</div>
+</div>
+
+<script>
+
+
+/* ---------------------------------------------------
+   CONFIGURAZIONE API GOOGLE DRIVE
+------------------------------------------------------*/
+
+const API_URL = "https://script.google.com/macros/s/AKfycbwYfiLU7XUrN-9XqsDXj5ETSLQfJ_zerwPpMgllI-Ug_fSapTCXoTSKt0nUn9PIYkFKmA/exec";
+
+
+/***********
+* INVENTORY TABLE APP
+***********/
+const LS_KEY = 'agency_inventory_v1';
+const tableBody = document.querySelector('#inventoryTable tbody');
+const addRowBtn = document.getElementById('addRowBtn');
+const clearAllBtn = document.getElementById('clearAllBtn');
+const exportJsonBtn = document.getElementById('exportJsonBtn');
+const exportCsvBtn = document.getElementById('exportCsvBtn');
+const importFileInput = document.getElementById('importFile');
+const searchInput = document.getElementById('searchInput');
+const summaryArea = document.getElementById('summaryArea');
+const saveStatus = document.getElementById('saveStatus');
+
+// sample iniziale: 2 flash a Torino, 1 computer a Milano
+const SAMPLE = [
+{ id: genId(), tipo: 'Flash', modello: 'Godox V1', quantita: 2, luogo: 'NEW YORK', note: '', assegnato: '' },
+{ id: genId(), tipo: 'Computer', modello: 'MacBook Pro 13"', quantita: 1, luogo: 'NEW YORK', note: 'SSD 1TB', assegnato: 'DAVIDE' },
+];
+
+
+let data = [];
+
+async function loadFromGoogle() {
+  const res = await fetch(API_URL);
+  data = await res.json();
+  renderTable();
+}
+
+loadFromGoogle();
+
+
+
+function genId(){
+// ID semplice unico
+return 'IT-' + Date.now().toString(36).slice(-6) + '-' + Math.floor(Math.random()*90+10);
+}
+
+
+/*
+function saveToStorage(){
+try{
+localStorage.setItem(LS_KEY, JSON.stringify(data));
+saveStatus.textContent = 'Salvato';
+setTimeout(()=> saveStatus.textContent = 'Pronto', 1000);
+} catch(e){
+console.error('Errore salvataggio', e);
+saveStatus.textContent = 'Errore salvataggio';
+}
+}
+*/
+
+
+
+async function saveToStorage(){
+  saveStatus.textContent = 'Salvataggio su Google...';
+
+  await fetch(API_URL, {
+    method: "POST",
+    body: JSON.stringify(data),
+    headers: {"Content-Type":"application/json"}
+  });
+
+  saveStatus.textContent = 'Salvato ✔️';
+  setTimeout(()=> saveStatus.textContent = 'Pronto', 1000);
+}
+
+function loadFromStorage(){
+try{
+const raw = localStorage.getItem(LS_KEY);
+if(!raw) return null;
+return JSON.parse(raw);
+} catch(e){
+console.error('Errore lettura storage', e);
+return null;
+}
+}
+
+function renderTable(filter=''){
+tableBody.innerHTML = '';
+const q = filter.trim().toLowerCase();
+const rows = data.filter(item => {
+if(!q) return true;
+// cerca in vari campi
+return (item.tipo||'').toString().toLowerCase().includes(q)
+|| (item.modello||'').toString().toLowerCase().includes(q)
+|| (item.luogo||'').toString().toLowerCase().includes(q)
+|| (item.note||'').toString().toLowerCase().includes(q)
+|| (item.assegnato||'').toString().toLowerCase().includes(q)
+|| (''+item.quantita).includes(q)
+|| (item.id||'').toLowerCase().includes(q);
+});
+
+rows.forEach(item => {
+const tr = document.createElement('tr');
+tr.dataset.id = item.id;
+
+tr.innerHTML = `
+<td>${escapeHtml(item.id)}</td>
+<td><input data-field="tipo" type="text" value="${escapeHtml(item.tipo)}" /></td>
+<td><input data-field="modello" type="text" value="${escapeHtml(item.modello)}" /></td>
+<td style="width:90px"><input data-field="quantita" type="text" inputmode="numeric" value="${escapeHtml(item.quantita)}" /></td>
+<td style="width:150px"><input data-field="luogo" type="text" value="${escapeHtml(item.luogo)}" /></td>
+<td><input data-field="note" type="text" value="${escapeHtml(item.note)}" /></td>
+<td style="width:150px"><input data-field="assegnato" type="text" value="${escapeHtml(item.assegnato)}" /></td>
+<td>
+<div class="actions">
+<button class="secondary btn btn-save" title="Duplica">📄</button>
+<button class="secondary btn btn-delete" title="Elimina">🗑️</button>
+</div>
+</td>
+`;
+tableBody.appendChild(tr);
+});
+
+updateSummary();
+}
+
+function escapeHtml(s){
+if(s == null) return '';
+return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+
+// Gestione eventi su cambi input (delegation)
+tableBody.addEventListener('input', (ev) => {
+const input = ev.target.closest('input');
+if(!input) return;
+const tr = input.closest('tr');
+const id = tr.dataset.id;
+const field = input.dataset.field;
+const value = input.value;
+const idx = data.findIndex(d => d.id === id);
+if(idx === -1) return;
+// se è quantita converti in numero intero se possibile
+if(field === 'quantita'){
+const n = parseInt(value);
+data[idx][field] = isNaN(n) ? value : n;
+} else {
+data[idx][field] = value;
+}
+saveToStorage();
+updateSummaryDebounced();
+});
+
+// Click su duplicazione / elimina
+tableBody.addEventListener('click', (ev) => {
+const delBtn = ev.target.closest('.btn-delete');
+const dupBtn = ev.target.closest('.btn-save');
+if(delBtn){
+const tr = delBtn.closest('tr');
+const id = tr.dataset.id;
+if(confirm('Eliminare questo elemento dall\'inventario?')) {
+data = data.filter(d => d.id !== id);
+saveToStorage();
+renderTable(searchInput.value);
+}
+} else if(dupBtn){
+const tr = dupBtn.closest('tr');
+const id = tr.dataset.id;
+const original = data.find(d => d.id === id);
+if(original){
+const copy = Object.assign({}, original, { id: genId() });
+data.push(copy);
+saveToStorage();
+renderTable(searchInput.value);
+}
+}
+});
+
+addRowBtn.addEventListener('click', () => {
+const newItem = {
+id: genId(),
+tipo: 'Nuovo',
+modello: '',
+quantita: 1,
+luogo: '',
+note: '',
+assegnato: ''
+};
+data.unshift(newItem);
+saveToStorage();
+renderTable(searchInput.value);
+// focus sul primo input della nuova riga
+setTimeout(()=> {
+const firstRow = tableBody.querySelector('tr');
+if(firstRow){
+const input = firstRow.querySelector('input[data-field="tipo"]');
+if(input) input.focus();
+}
+}, 50);
+});
+
+clearAllBtn.addEventListener('click', () => {
+if(confirm('Vuoi cancellare tutto l\'inventario (dal browser)? Questa azione non può essere annullata.')){
+data = [];
+saveToStorage();
+renderTable();
+}
+});
+
+// Export JSON
+exportJsonBtn.addEventListener('click', () => {
+const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+downloadBlob(blob, 'inventario_agency.json');
+});
+
+// Export CSV
+exportCsvBtn.addEventListener('click', () => {
+const csv = toCSV(data);
+const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+downloadBlob(blob, 'inventario_agency.csv');
+});
+
+importFileInput.addEventListener('change', (ev) => {
+const f = ev.target.files[0];
+if(!f) return;
+const name = f.name.toLowerCase();
+const reader = new FileReader();
+reader.onload = function(e){
+const txt = e.target.result;
+try{
+if(name.endsWith('.json')) {
+const parsed = JSON.parse(txt);
+if(Array.isArray(parsed)){
+// merge: aggiungi nuovi elementi (senza duplicare ID) o sostituisci
+const merge = confirm('Unire i dati importati con quelli esistenti? Scegli "Annulla" per sostituire tutto.');
+if(merge){
+// aggiungi solo elementi con id non presenti
+const existingIds = new Set(data.map(d => d.id));
+const toAdd = parsed.filter(p => !existingIds.has(p.id)).map(p => normalizeItem(p));
+data = data.concat(toAdd);
+} else {
+data = parsed.map(p => normalizeItem(p));
+}
+saveToStorage();
+renderTable(searchInput.value);
+alert('Importazione JSON completata.');
+} else {
+alert('JSON non in formato array. Assicurati sia una lista di oggetti.');
+}
+} else if(name.endsWith('.csv')){
+const parsed = fromCSV(txt);
+const merge = confirm('Unire i dati importati con quelli esistenti? Scegli "Annulla" per sostituire tutto.');
+if(merge){
+const existingIds = new Set(data.map(d => d.id));
+const toAdd = parsed.filter(p => !existingIds.has(p.id)).map(p => normalizeItem(p));
+data = data.concat(toAdd);
+} else {
+data = parsed.map(p => normalizeItem(p));
+}
+saveToStorage();
+renderTable(searchInput.value);
+alert('Importazione CSV completata.');
+} else {
+alert('Formato file non riconosciuto. Usa .json o .csv');
+}
+} catch(err){
+console.error(err);
+alert('Errore durante l\'importazione: ' + err.message);
+}
+};
+reader.readAsText(f);
+// reset input
+importFileInput.value = '';
+});
+
+function normalizeItem(p){
+return {
+id: p.id || genId(),
+tipo: p.tipo || (p.type || ''),
+modello: p.modello || (p.model || ''),
+quantita: Number.isFinite(Number(p.quantita)) ? Number(p.quantita) : (p.quantita || 1),
+luogo: p.luogo || (p.location || ''),
+note: p.note || (p.notes || ''),
+assegnato: p.assegnato || (p.assigned || '')
+};
+}
+
+function downloadBlob(blob, filename){
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = filename;
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(()=> URL.revokeObjectURL(url), 2000);
+}
+
+// CSV helpers (semplice)
+function toCSV(arr){
+const headers = ['id','tipo','modello','quantita','luogo','note','assegnato'];
+const rows = arr.map(item => headers.map(h => csvEscape(item[h] ?? '')).join(','));
+return headers.join(',') + '\n' + rows.join('\n');
+}
+function csvEscape(v){
+if(v == null) return '';
+const s = String(v);
+if(s.includes('"') || s.includes(',') || s.includes('\n')) {
+return '"' + s.replaceAll('"','""') + '"';
+}
+return s;
+}
+function fromCSV(text){
+// parser CSV minimale - assume header in first line
+const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+if(lines.length === 0) return [];
+const header = parseCsvLine(lines[0]);
+const rows = lines.slice(1).map(l => parseCsvLine(l));
+const results = rows.map(r => {
+const obj = {};
+header.forEach((h,i) => obj[h.trim()] = r[i] ?? '');
+return obj;
+});
+return results;
+}
+function parseCsvLine(line){
+// semplice parser che gestisce doppie virgolette
+const result = [];
+let cur = '';
+let inQuotes = false;
+for(let i=0;i<line.length;i++){
+const ch = line[i];
+if(inQuotes){
+if(ch === '"'){
+if(line[i+1] === '"'){ cur += '"'; i++; }
+else inQuotes = false;
+} else cur += ch;
+} else {
+if(ch === '"') { inQuotes = true; }
+else if(ch === ','){ result.push(cur); cur=''; }
+else cur += ch;
+}
+}
+result.push(cur);
+return result;
+}
+
+// Search / filter
+searchInput.addEventListener('input', (ev) => {
+renderTable(ev.target.value);
+});
+
+// Summary: conteggio per luogo
+function updateSummary(){
+const counts = {};
+data.forEach(item => {
+const loc = (item.luogo || 'Non assegnato').trim() || 'Non assegnato';
+counts[loc] = (counts[loc] || 0) + (Number.isFinite(Number(item.quantita)) ? Number(item.quantita) : 1);
+});
+summaryArea.innerHTML = '';
+const keys = Object.keys(counts).sort((a,b) => counts[b]-counts[a]);
+keys.forEach(k => {
+const pill = document.createElement('div');
+pill.className = 'pill';
+pill.textContent = `${k}: ${counts[k]}`;
+summaryArea.appendChild(pill);
+});
+if(keys.length === 0){
+summaryArea.innerHTML = '<div class="small-muted">Nessun elemento nell\'inventario</div>';
+}
+}
+
+let summaryTimer = null;
+function updateSummaryDebounced(){
+if(summaryTimer) clearTimeout(summaryTimer);
+summaryTimer = setTimeout(()=> updateSummary(), 250);
+}
+
+// inizializza render
+renderTable();
+
+// utility: salva al cambio della tab
+window.addEventListener('beforeunload', () => saveToStorage());
+
+// utili per testing rapido: funzione globale per resettare i dati (console)
+window._inv = {
+data, saveToStorage, loadFromStorage, genId
+};
+
+// fine script
+</script>
+</body>
+</html>
